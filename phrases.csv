@@ -1,0 +1,50 @@
+id,label,english,rr,reps
+001,torch_on,Turn on the flashlight,Yaasa tooci,5
+002,torch_off,Turn off the flashlight,Raaza tooci,5
+003,open_camera,Open the camera,Igarura kamera,5
+004,open_whatsapp,Open WhatsApp,Igarura WhatsApp,5
+005,call,Call,Teera esimu,5
+006,volume_up,Volume up,Yongyera aha iraka,5
+007,volume_down,Volume down,Kendeeza aha iraka,5
+008,go_home,Go home,Garuka aha rupapura rw'okubanza,5
+009,stop,Stop,Reka,5
+010,take_photo,Take a photo,Teera ekishushani,3
+011,mute,Mute,Ihaho eiraka,3
+012,send_message,Send a message,Ohereza obutumwa,3
+013,play_music,Play music,Zaana ebyeshongoro,3
+014,pause,Pause,Yemereza akanya,3
+015,next,Next,Ekirikukurataho,3
+016,go_back,Go back,Garuka enyima,3
+017,open_settings,Open settings,Igarura entebeekanisa,3
+018,wifi_on,Turn on Wi-Fi,Taaho Wi-Fi,3
+019,wifi_off,Turn off Wi-Fi,Ihaho Wi-Fi,3
+020,brightness_up,Increase brightness,Yongyera aha kyerezi,3
+021,brightness_down,Decrease brightness,Kendeeza aha kyerezi,3
+022,yes,Yes,Eego,3
+023,no,No,Ngaaha,3
+024,okay,Okay,Kale,3
+025,cancel,Cancel,Shazamu,3
+026,scroll_up,Scroll up,Serereza ahaiguru,3
+027,scroll_down,Scroll down,Serereza ahansi,3
+028,num_0,Zero,Zeero,2
+029,num_1,One,Emwe,2
+030,num_2,Two,Ibiri,2
+031,num_3,Three,Ishatu,2
+032,num_4,Four,Ina,2
+033,num_5,Five,Itaano,2
+034,num_6,Six,Mukaaga,2
+035,num_7,Seven,Mushanju,2
+036,num_8,Eight,Munaana,2
+037,num_9,Nine,Mwenda,2
+038,num_10,Ten,Ikumi,2
+039,_unknown,Water,Amaizi,2
+040,_unknown,Food,Ebyokurya,2
+041,_unknown,Mother,Maama,2
+042,_unknown,Good morning,Oraire ota,2
+043,_unknown,Thank you,Webare,2
+044,_unknown,How are you,Ori ota,2
+045,_unknown,Market,Akatare,2
+046,_unknown,School,Eishomero,2
+047,_unknown,Come here,Ija aha,2
+048,_unknown,Tomorrow,Nyencakare,2
+049,_silence,(Stay quiet for 3 seconds),,3

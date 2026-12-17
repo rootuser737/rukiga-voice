@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RR voice recorder</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1d1d1b;--muted:#6b6a63;--line:#dcdad2;--accent:#0f6e56;--accent-ink:#fff;--rec:#c8372d;--warn:#9a5b00;--ok:#1f7a3d}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--card:#212120;--ink:#f1efe8;--muted:#a3a198;--line:#383836;--accent:#3fb68f;--accent-ink:#06261c;--rec:#ef6a5f;--warn:#e0a24a;--ok:#5fc27f}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+main{max-width:560px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:4px 0}
+.sub{color:var(--muted);margin:0 0 12px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:8px}
+input:not([type=checkbox]),select,textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+textarea{min-height:120px;font-size:13px}
+.row{display:flex;gap:10px}.row>label{flex:1}
+.check{display:flex;gap:8px;align-items:flex-start;color:var(--ink);font-size:14px;margin:4px 0 0}
+.check input{margin-top:3px;width:20px;height:20px;flex:none}
+.progress{height:6px;background:var(--line);border-radius:4px;overflow:hidden}
+#bar{height:100%;width:0;background:var(--accent)}
+.meta{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;margin:8px 0}
+.phrase{font-size:30px;line-height:1.2;font-weight:600;text-align:center;margin:14px 0 4px;word-break:break-word}
+.eng{text-align:center;color:var(--muted);min-height:1.4em}
+.note{text-align:center;color:var(--warn);font-size:13px;min-height:1.2em;margin-top:6px}
+.meter{height:8px;background:var(--line);border-radius:5px;overflow:hidden;margin:14px 0}
+#lvl{height:100%;width:0;background:var(--accent);transition:width .05s}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:12px;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+.big{width:100%;font-size:18px;font-weight:600;padding:16px;background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.big.rec{background:var(--rec);color:#fff}
+.big.alt{background:var(--card);color:var(--ink);border-color:var(--line);margin-bottom:8px}
+.row2{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
+.link{background:none;border:none;color:var(--accent);width:100%;margin-top:6px;padding:8px}
+.status{text-align:center;min-height:1.4em;font-size:14px;margin-top:6px}
+.status.ok{color:var(--ok)}.status.warn{color:var(--warn)}.status.rec{color:var(--rec)}
+details summary{cursor:pointer;font-weight:600}
+details>*:not(summary){margin-top:10px}
+#list button{display:flex;width:100%;text-align:left;gap:8px;border:none;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:8px 2px;font-size:14px}
+#list button.cur{font-weight:700}
+.small{font-size:13px;color:var(--muted)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<main>
+  <h1>RR voice recorder</h1>
+  <p class="sub">Recordings stay on this phone until you export them.</p>
+
+  <section class="card">
+    <div class="row">
+      <label>Speaker ID<input type="text" id="spk" placeholder="S001" autocapitalize="characters" autocomplete="off"></label>
+      <label>Dialect<select id="dia"><option>Runyankole</option><option>Rukiga</option></select></label>
+    </div>
+    <label>Phone model<input type="text" id="dev" placeholder="e.g. Tecno Spark 10" autocomplete="off"></label>
+    <label class="check"><input type="checkbox" id="consent"><span>The speaker agrees that these recordings may be used to train a voice-command model.</span></label>
+  </section>
+
+  <section class="card">
+    <div class="progress"><div id="bar"></div></div>
+    <div class="meta"><span id="pos"></span><span id="take"></span><span id="done"></span></div>
+    <div id="rr" class="phrase"></div>
+    <div id="en" class="eng"></div>
+    <div id="note" class="note"></div>
+    <div class="meter"><div id="lvl"></div></div>
+    <button id="main" class="big">● Record</button>
+    <div class="row2">
+      <button id="prev">◀ Back</button>
+      <button id="play">▶ Preview</button>
+      <button id="next">Next ▶</button>
+    </div>
+    <button id="nextEmpty" class="link">Jump to next unrecorded</button>
+    <div id="status" class="status"></div>
+  </section>
+
+  <section class="card">
+    <button id="zip" class="big alt">⬇ Download ZIP</button>
+    <button id="share" class="big alt">Share ZIP (WhatsApp etc.)</button>
+    <div class="small">The ZIP has every recording, already sorted into folders and named, plus a metadata file.</div>
+  </section>
+
+  <details class="card" id="listBox">
+    <summary>All takes</summary>
+    <div id="list"></div>
+  </details>
+
+  <details class="card">
+    <summary>Phrase list</summary>
+    <div class="small">Load a CSV with columns <b>id,label,english,rr,reps</b>. Put the Runyankole/Rukiga phrase in the <b>rr</b> column.</div>
+    <input type="file" id="csvFile" accept=".csv,text/csv,text/plain">
+    <textarea id="csvText" spellcheck="false" placeholder="…or paste the CSV here"></textarea>
+    <div class="btns">
+      <button id="csvApply">Use this list</button>
+      <button id="csvBlank">Download blank list</button>
+      <button id="csvReset">Reset</button>
+    </div>
+  </details>
+</main>
+
+<script>
+(() => {
+"use strict";
+const SR = 16000;
+const MAX_SEC = 5;
+const DEFAULT_CSV = `id,label,english,rr,reps
+001,torch_on,Turn on the flashlight,Yaasa tooci,5
+002,torch_off,Turn off the flashlight,Raaza tooci,5
+003,open_camera,Open the camera,Igarura kamera,5
+004,open_whatsapp,Open WhatsApp,Igarura WhatsApp,5
+005,call,Call,Teera esimu,5
+006,volume_up,Volume up,Yongyera aha iraka,5
+007,volume_down,Volume down,Kendeeza aha iraka,5
+008,go_home,Go home,Garuka aha rupapura rw'okubanza,5
+009,stop,Stop,Reka,5
+010,take_photo,Take a photo,Teera ekishushani,3
+011,mute,Mute,Ihaho eiraka,3
+012,send_message,Send a message,Ohereza obutumwa,3
+013,play_music,Play music,Zaana ebyeshongoro,3
+014,pause,Pause,Yemereza akanya,3
+015,next,Next,Ekirikukurataho,3
+016,go_back,Go back,Garuka enyima,3
+017,open_settings,Open settings,Igarura entebeekanisa,3
+018,wifi_on,Turn on Wi-Fi,Taaho Wi-Fi,3
+019,wifi_off,Turn off Wi-Fi,Ihaho Wi-Fi,3
+020,brightness_up,Increase brightness,Yongyera aha kyerezi,3
+021,brightness_down,Decrease brightness,Kendeeza aha kyerezi,3
+022,yes,Yes,Eego,3
+023,no,No,Ngaaha,3
+024,okay,Okay,Kale,3
+025,cancel,Cancel,Shazamu,3
+026,scroll_up,Scroll up,Serereza ahaiguru,3
+027,scroll_down,Scroll down,Serereza ahansi,3
+028,num_0,Zero,Zeero,2
+029,num_1,One,Emwe,2
+030,num_2,Two,Ibiri,2
+031,num_3,Three,Ishatu,2
+032,num_4,Four,Ina,2
+033,num_5,Five,Itaano,2
+034,num_6,Six,Mukaaga,2
+035,num_7,Seven,Mushanju,2
+036,num_8,Eight,Munaana,2
+037,num_9,Nine,Mwenda,2
+038,num_10,Ten,Ikumi,2
+039,_unknown,Water,Amaizi,2
+040,_unknown,Food,Ebyokurya,2
+041,_unknown,Mother,Maama,2
+042,_unknown,Good morning,Oraire ota,2
+043,_unknown,Thank you,Webare,2
+044,_unknown,How are you,Ori ota,2
+045,_unknown,Market,Akatare,2
+046,_unknown,School,Eishomero,2
+047,_unknown,Come here,Ija aha,2
+048,_unknown,Tomorrow,Nyencakare,2
+049,_silence,(Stay quiet for 3 seconds),,3
+`;
+
+// ==PURE-START==
+function parseCSV(text) {
+  const rows = []; let row = [], cur = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; }
+      else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") { row.push(cur); cur = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(cur); cur = "";
+      if (row.some(x => x.trim() !== "")) rows.push(row);
+      row = [];
+    } else cur += c;
+  }
+  row.push(cur);
+  if (row.some(x => x.trim() !== "")) rows.push(row);
+  if (!rows.length) return [];
+  const head = rows.shift().map(h => h.trim().toLowerCase());
+  return rows.map(r => { const o = {}; head.forEach((h, i) => o[h] = (r[i] || "").trim()); return o; });
+}
+function toPhrases(text) {
+  return parseCSV(text).filter(r => r.id && r.label).map(r => ({
+    id: r.id, label: r.label, english: r.english || "", rr: r.rr || "",
+    reps: Math.max(1, parseInt(r.reps || "1", 10) || 1)
+  }));
+}
+function buildSlots(phrases) {
+  const maxR = Math.max(...phrases.map(p => p.reps));
+  const out = [];
+  for (let r = 1; r <= maxR; r++)
+    for (const p of phrases)
+      if (p.reps >= r) out.push({ ...p, rep: r, key: p.id + "_r" + r });
+  return out;
+}
+function safe(s) { return String(s).replace(/[^A-Za-z0-9_-]/g, "_"); }
+function resample(x, from, to) {
+  if (from === to) return x;
+  const ratio = from / to, n = Math.floor(x.length / ratio), out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const a = Math.floor(i * ratio), b = Math.max(a + 1, Math.floor((i + 1) * ratio));
+    let s = 0; for (let j = a; j < b && j < x.length; j++) s += x[j];
+    out[i] = s / (b - a);
+  }
+  return out;
+}
+function trim(x) {
+  const f = SR / 100, n = Math.floor(x.length / f);
+  if (n < 5) return x;
+  const rms = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let s = 0; for (let j = 0; j < f; j++) { const v = x[i * f + j]; s += v * v; } rms[i] = Math.sqrt(s / f); }
+  const sorted = Array.from(rms).sort((a, b) => a - b);
+  const thr = Math.max(sorted[Math.floor(n * 0.1)] * 3, sorted[Math.floor(n * 0.95)] * 0.1, 0.005);
+  let a = 0; while (a < n && rms[a] < thr) a++;
+  let b = n - 1; while (b > a && rms[b] < thr) b--;
+  if (a >= b) return x;
+  const pad = 15; // 150 ms
+  return x.slice(Math.max(0, a - pad) * f, Math.min(n, b + 1 + pad) * f);
+}
+function peakOf(x) { let m = 0; for (let i = 0; i < x.length; i++) { const v = Math.abs(x[i]); if (v > m) m = v; } return m; }
+function toWav(f32) {
+  const n = f32.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, SR, true); v.setUint32(28, SR * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w(36, "data"); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { const s = Math.max(-1, Math.min(1, f32[i])); v.setInt16(44 + i * 2, s < 0 ? s * 32768 : s * 32767, true); }
+  return buf;
+}
+const CRC_T = new Uint32Array(256);
+for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); CRC_T[n] = c; }
+function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function makeZip(files, now) {
+  const enc = new TextEncoder(), parts = [], central = [];
+  let offset = 0;
+  const d = now || new Date();
+  const t = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  const dt = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  for (const f of files) {
+    const name = enc.encode(f.name), crc = crc32(f.data), size = f.data.length;
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true);
+    lh.setUint16(8, 0, true); lh.setUint16(10, t, true); lh.setUint16(12, dt, true);
+    lh.setUint32(14, crc, true); lh.setUint32(18, size, true); lh.setUint32(22, size, true);
+    lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+    parts.push(lh.buffer, name, f.data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true);
+    ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true); ch.setUint16(12, t, true); ch.setUint16(14, dt, true);
+    ch.setUint32(16, crc, true); ch.setUint32(20, size, true); ch.setUint32(24, size, true);
+    ch.setUint16(28, name.length, true); ch.setUint32(42, offset, true);
+    central.push(ch.buffer, name);
+    offset += 30 + name.length + size;
+  }
+  let cdSize = 0; for (const c of central) cdSize += c.byteLength;
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, end.buffer], { type: "application/zip" });
+}
+function esc(v) { v = String(v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+// ==PURE-END==
+
+// ---------- storage ----------
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+let db = null;
+const openDB = () => new Promise(res => {
+  try {
+    const r = indexedDB.open("rr-recorder", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("clips");
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => res(null);
+  } catch (e) { res(null); }
+});
+const idbGet = k => new Promise(res => {
+  if (!db) return res(null);
+  try { const q = db.transaction("clips").objectStore("clips").get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }
+  catch (e) { res(null); }
+});
+const idbPut = (k, v) => new Promise(res => {
+  if (!db) return res(false);
+  try { const tx = db.transaction("clips", "readwrite"); tx.objectStore("clips").put(v, k); tx.oncomplete = () => res(true); tx.onerror = () => res(false); }
+  catch (e) { res(false); }
+});
+
+// ---------- state ----------
+const $ = id => document.getElementById(id);
+const S = { phrases: [], slots: [], i: 0, clips: new Map(), recording: false, busy: false,
+            stream: null, actx: null, an: null, rec: null, chunks: [], timer: null, audio: null, slotAtStart: 0 };
+const speaker = () => $("spk").value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+
+function say(msg, kind) { const s = $("status"); s.textContent = msg || ""; s.className = "status " + (kind || ""); }
+
+function setPhrases(text) {
+  const p = toPhrases(text);
+  if (!p.length) throw new Error("No phrases found. Check the CSV header: id,label,english,rr,reps");
+  S.phrases = p; S.slots = buildSlots(p); S.i = 0;
+}
+
+async function loadClips() {
+  S.clips.clear();
+  const sp = speaker();
+  if (sp) for (const s of S.slots) { const v = await idbGet(sp + "|" + s.key); if (v) S.clips.set(s.key, v); }
+  render();
+}
+
+// ---------- audio ----------
+async function ensureMic() {
+  if (S.stream) { if (S.actx.state === "suspended") await S.actx.resume(); return; }
+  S.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
+  const AC = window.AudioContext || window.webkitAudioContext;
+  S.actx = new AC();
+  const src = S.actx.createMediaStreamSource(S.stream);
+  S.an = S.actx.createAnalyser(); S.an.fftSize = 1024; src.connect(S.an);
+  const buf = new Uint8Array(S.an.fftSize);
+  const tick = () => {
+    S.an.getByteTimeDomainData(buf);
+    let m = 0; for (let i = 0; i < buf.length; i++) m = Math.max(m, Math.abs(buf[i] - 128));
+    $("lvl").style.width = Math.min(100, m / 128 * 150) + "%";
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
+
+async function decodeTo16k(ab) {
+  const buf = await new Promise((res, rej) => S.actx.decodeAudioData(ab, res, rej));
+  const n = buf.length, ch = buf.numberOfChannels, mono = new Float32Array(n);
+  for (let c = 0; c < ch; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) mono[i] += d[i] / ch; }
+  return resample(mono, buf.sampleRate, SR);
+}
+
+async function startRec() {
+  if (!$("consent").checked) return say("Tick the consent box first.", "warn");
+  if (!speaker()) return say("Enter a speaker ID first (for example S001).", "warn");
+  if (!window.MediaRecorder || !navigator.mediaDevices) return say("This browser cannot record. Use Chrome.", "warn");
+  try { await ensureMic(); } catch (e) { return say("Microphone blocked. Allow it in the browser's site settings, then reload.", "warn"); }
+  stopPlay();
+  S.chunks = [];
+  const mr = new MediaRecorder(S.stream);
+  S.rec = mr; S.slotAtStart = S.i;
+  mr.ondataavailable = e => { if (e.data && e.data.size) S.chunks.push(e.data); };
+  mr.onstop = () => finish(mr.mimeType);
+  mr.start();
+  S.recording = true;
+  S.timer = setTimeout(stopRec, MAX_SEC * 1000);
+  render();
+  say("Recording… say it, then tap Stop", "rec");
+}
+
+function stopRec() {
+  clearTimeout(S.timer);
+  if (S.rec && S.rec.state !== "inactive") { S.recording = false; S.busy = true; S.rec.stop(); render(); }
+}
+
+async function finish(mime) {
+  const slot = S.slots[S.slotAtStart];
+  try {
+    const raw = await new Blob(S.chunks, { type: mime || "audio/webm" }).arrayBuffer();
+    let pcm = await decodeTo16k(raw);
+    const silent = slot.label.startsWith("_silence");
+    if (silent) { const a = Math.floor(SR * 0.4); pcm = pcm.slice(a, a + SR * 3); }
+    else pcm = trim(pcm);
+    const peak = peakOf(pcm), dur = pcm.length / SR;
+    const clip = { wav: toWav(pcm), dur, peak, ts: Date.now() };
+    S.clips.set(slot.key, clip);
+    const saved = await idbPut(speaker() + "|" + slot.key, clip);
+    S.busy = false; render();
+    if (!silent && peak < 0.05) say("Very quiet. Move closer and retake.", "warn");
+    else if (peak > 0.98) say("Too loud (distorted). Move back a little and retake.", "warn");
+    else if (!silent && dur < 0.25) say("Too short. Retake.", "warn");
+    else say("Saved (" + dur.toFixed(1) + " s). Preview, retake, or go Next." + (saved ? "" : " (not stored on this device, export before closing)"), "ok");
+  } catch (e) {
+    S.busy = false; render();
+    say("Could not process that recording. Please retake.", "warn");
+  }
+}
+
+function togglePlay() {
+  if (S.audio) return stopPlay();
+  const c = S.clips.get(S.slots[S.i].key);
+  if (!c) return;
+  const url = URL.createObjectURL(new Blob([c.wav], { type: "audio/wav" }));
+  const a = new Audio(url);
+  S.audio = a;
+  a.onended = stopPlay;
+  a.play().catch(stopPlay);
+  render();
+}
+function stopPlay() {
+  if (!S.audio) return;
+  S.audio.pause(); URL.revokeObjectURL(S.audio.src); S.audio = null; render();
+}
+
+// ---------- navigation ----------
+function go(i) {
+  if (S.recording || S.busy) return;
+  stopPlay();
+  S.i = Math.max(0, Math.min(S.slots.length - 1, i));
+  say(""); render();
+}
+function jumpNextEmpty(quiet) {
+  const n = S.slots.length;
+  for (let k = 1; k <= n; k++) {
+    const j = (S.i + k) % n;
+    if (!S.clips.has(S.slots[j].key)) { go(j); return; }
+  }
+  if (!quiet) say("Every take is recorded. Download the ZIP.", "ok");
+}
+
+// ---------- render ----------
+function render() {
+  const s = S.slots[S.i], has = S.clips.has(s.key);
+  const done = S.slots.reduce((n, x) => n + (S.clips.has(x.key) ? 1 : 0), 0);
+  const silent = s.label.startsWith("_silence");
+  $("pos").textContent = (S.i + 1) + " / " + S.slots.length;
+  $("take").textContent = "take " + s.rep + " of " + s.reps;
+  $("done").textContent = done + " recorded";
+  $("bar").style.width = (done / S.slots.length * 100) + "%";
+  $("rr").textContent = silent ? s.english : (s.rr || s.english);
+  $("en").textContent = (!silent && s.rr) ? s.english : "";
+  $("note").textContent = silent ? "Stay quiet while it records. Tap Stop after about 3 seconds."
+    : (!s.rr ? "No Runyankole/Rukiga phrase yet. Load the translated phrase list below." : "");
+  const m = $("main");
+  m.textContent = S.recording ? "■ Stop" : S.busy ? "Processing…" : has ? "↻ Retake" : "● Record";
+  m.className = "big" + (S.recording ? " rec" : "");
+  m.disabled = S.busy;
+  $("play").textContent = S.audio ? "■ Stop" : "▶ Preview";
+  $("play").disabled = !has || S.recording || S.busy;
+  $("prev").disabled = S.i === 0 || S.recording || S.busy;
+  $("next").disabled = S.i === S.slots.length - 1 || S.recording || S.busy;
+  $("nextEmpty").disabled = S.recording || S.busy;
+  if ($("listBox").open) buildList();
+}
+function buildList() {
+  const list = $("list"); list.textContent = "";
+  S.slots.forEach((s, i) => {
+    const b = document.createElement("button");
+    b.className = i === S.i ? "cur" : "";
+    b.textContent = (S.clips.has(s.key) ? "✓ " : "· ") + s.id + "  " + ((s.label.startsWith("_silence") ? s.english : (s.rr || s.english))) + "  (take " + s.rep + ")";
+    b.onclick = () => go(i);
+    list.appendChild(b);
+  });
+}
+
+// ---------- export ----------
+async function buildZip() {
+  const sp = speaker(), enc = new TextEncoder();
+  const files = [], rows = [["file", "label", "phrase", "speaker", "dialect", "device", "timestamp", "english", "take", "duration_s"]];
+  for (const s of S.slots) {
+    const c = S.clips.get(s.key); if (!c) continue;
+    const path = "dataset/" + safe(s.label) + "/" + sp + "_" + safe(s.id) + "_r" + s.rep + ".wav";
+    files.push({ name: path, data: new Uint8Array(c.wav) });
+    rows.push([path, s.label, s.rr || s.english, sp, $("dia").value, $("dev").value.trim() || "unknown",
+               new Date(c.ts).toISOString().slice(0, 19), s.english, s.rep, c.dur.toFixed(2)]);
+  }
+  if (!files.length) return null;
+  files.push({ name: "dataset/metadata_" + sp + ".csv", data: enc.encode(rows.map(r => r.map(esc).join(",")).join("\n") + "\n") });
+  files.push({ name: "dataset/consent_" + sp + ".txt", data: enc.encode("Speaker " + sp + " confirmed in the recorder app that their recordings may be used to train a voice-command model.\nExported " + new Date().toISOString() + "\n") });
+  const d = new Date(), p2 = n => String(n).padStart(2, "0");
+  return { blob: makeZip(files, d), name: sp + "_" + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + ".zip", count: files.length - 2 };
+}
+function download(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+// ---------- events ----------
+$("main").onclick = () => S.recording ? stopRec() : startRec();
+$("play").onclick = togglePlay;
+$("prev").onclick = () => go(S.i - 1);
+$("next").onclick = () => go(S.i + 1);
+$("nextEmpty").onclick = () => jumpNextEmpty(false);
+$("listBox").addEventListener("toggle", () => { if ($("listBox").open) buildList(); });
+$("spk").onchange = async () => { $("spk").value = speaker(); lsSet("rr_spk", speaker()); $("consent").checked = false; await loadClips(); jumpNextEmpty(true); };
+$("dia").onchange = () => lsSet("rr_dia", $("dia").value);
+$("dev").onchange = () => lsSet("rr_dev", $("dev").value);
+$("zip").onclick = async () => {
+  if (!speaker()) return say("Enter a speaker ID first.", "warn");
+  const z = await buildZip(); if (!z) return say("Nothing recorded yet.", "warn");
+  download(z.blob, z.name); say("Downloaded " + z.name + " (" + z.count + " clips).", "ok");
+};
+$("share").onclick = async () => {
+  if (!speaker()) return say("Enter a speaker ID first.", "warn");
+  const z = await buildZip(); if (!z) return say("Nothing recorded yet.", "warn");
+  const f = new File([z.blob], z.name, { type: "application/zip" });
+  if (navigator.canShare && navigator.canShare({ files: [f] })) {
+    try { await navigator.share({ files: [f], title: z.name }); say("Shared.", "ok"); } catch (e) { say("Share cancelled.", ""); }
+  } else say("Sharing is not available here. Use Download ZIP.", "warn");
+};
+$("csvFile").onchange = async e => { const f = e.target.files[0]; if (f) $("csvText").value = await f.text(); };
+$("csvApply").onclick = async () => {
+  try { const t = $("csvText").value; setPhrases(t); lsSet("rr_csv", t); await loadClips(); say("Phrase list loaded: " + S.phrases.length + " phrases, " + S.slots.length + " takes.", "ok"); }
+  catch (e) { say(e.message, "warn"); }
+};
+$("csvBlank").onclick = () => download(new Blob([DEFAULT_CSV], { type: "text/csv" }), "phrases.csv");
+$("csvReset").onclick = async () => { try { localStorage.removeItem("rr_csv"); } catch (e) {} setPhrases(DEFAULT_CSV); $("csvText").value = ""; await loadClips(); say("Reset to the default list.", "ok"); };
+
+// ---------- start ----------
+(async () => {
+  db = await openDB();
+  $("spk").value = lsGet("rr_spk") || "";
+  $("dia").value = lsGet("rr_dia") || "Runyankole";
+  $("dev").value = lsGet("rr_dev") || "";
+  try { setPhrases(lsGet("rr_csv") || DEFAULT_CSV); } catch (e) { setPhrases(DEFAULT_CSV); }
+  await loadClips();
+  jumpNextEmpty(true);
+  if (!window.isSecureContext) say("The microphone only works on an https page. Host this file (for example on GitHub Pages).", "warn");
+  else if (!db) say("Heads up: recordings can't be saved on this browser. Export before closing the page.", "warn");
+})();
+})();
+</script>
+</body>
+</html>

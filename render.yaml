@@ -1,0 +1,18 @@
+# Render Blueprint: publishes ONLY the web/ folder as a static site.
+# The dataset/ and raw/ folders in this repo are never published.
+services:
+  - type: web
+    name: rr-voice-recorder
+    runtime: static
+    buildCommand: echo "No build needed"
+    staticPublishPath: ./web
+    headers:
+      - path: /*
+        name: Cache-Control
+        value: no-cache
+      - path: /*
+        name: X-Robots-Tag
+        value: noindex
+      - path: /*
+        name: Permissions-Policy
+        value: microphone=(self)
