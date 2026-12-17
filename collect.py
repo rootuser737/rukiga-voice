@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """
 Runyankole/Rukiga voice-command data collector.
+Works on a laptop (sounddevice) and on Android in Termux (termux-microphone-record + ffmpeg).
 
-Setup:
-    pip install sounddevice numpy
+Termux setup:   sh setup_termux.sh
+Laptop setup:   pip install sounddevice numpy
 
 Usage:
-    python collect.py record --speaker S001 --dialect Runyankole --reps 5
+    python collect.py record --speaker S001 --dialect Rukiga --reps 5 --device "Phone model"
     python collect.py stats
     python collect.py sync          # git add + commit + push the dataset
 
@@ -17,17 +18,24 @@ Output layout:
 import argparse
 import csv
 import random
+import shutil
 import subprocess
+import tempfile
+import time
 import wave
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
 import numpy as np
-import sounddevice as sd
+
+IS_TERMUX = bool(shutil.which("termux-microphone-record"))
+if not IS_TERMUX:
+    import sounddevice as sd
 
 SR = 16000
 DUR = 1.5
+N = int(SR * DUR)
 DATA = Path("dataset")
 META = DATA / "metadata.csv"
 COMMANDS = Path("commands.csv")
@@ -72,10 +80,53 @@ def save_wav(path, clip):
         w.writeframes(clip.tobytes())
 
 
-def record_clip():
-    audio = sd.rec(int(SR * DUR), samplerate=SR, channels=1, dtype="int16")
+def read_wav(path):
+    with wave.open(str(path), "rb") as w:
+        return np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
+
+
+def crop(clip, silent):
+    """Cut a long recording down to DUR seconds."""
+    if len(clip) <= N:
+        return np.pad(clip, (0, N - len(clip)))
+    if silent:
+        start = min(SR // 2, len(clip) - N)  # skip mic start-up noise
+        return clip[start:start + N]
+    # Otherwise take the loudest window (where the speech is).
+    sq = np.concatenate(([0.0], np.cumsum(clip.astype(np.float64) ** 2)))
+    energy = sq[N:] - sq[:-N]
+    start = int(np.argmax(energy))
+    return clip[start:start + N]
+
+
+def record_laptop():
+    audio = sd.rec(N, samplerate=SR, channels=1, dtype="int16")
     sd.wait()
     return audio[:, 0]
+
+
+def record_termux(silent):
+    tmp = Path(tempfile.gettempdir())
+    raw, wav = tmp / "rec_raw.m4a", tmp / "rec_clip.wav"
+    for f in (raw, wav):
+        f.unlink(missing_ok=True)
+    subprocess.run(["termux-microphone-record", "-q"], capture_output=True)
+    subprocess.run(["termux-microphone-record", "-f", str(raw), "-l", "3",
+                    "-r", "16000", "-c", "1"],
+                   check=True, capture_output=True)
+    time.sleep(3.4)
+    subprocess.run(["termux-microphone-record", "-q"], capture_output=True)
+    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw),
+                        "-ar", "16000", "-ac", "1", "-f", "wav", str(wav)],
+                       capture_output=True)
+    if r.returncode != 0 or not wav.exists():
+        raise RuntimeError("Recording failed. Is the Termux:API app installed "
+                           "and microphone permission allowed?")
+    return crop(read_wav(wav), silent)
+
+
+def record_clip(silent):
+    return record_termux(silent) if IS_TERMUX else record_laptop()
 
 
 def next_index(label, speaker):
@@ -105,20 +156,23 @@ def cmd_record(args):
     queue = [r for _ in range(args.reps) for r in rows]
     random.shuffle(queue)
     total = len(queue)
-    print(f"\n{total} clips to record. Enter = record, q = quit.\n")
+    print(f"\n{total} clips to record. Enter = record, q = quit.")
+    if IS_TERMUX:
+        print("Termux mode: say the phrase within ~2 s after 'speak now'.\n")
 
     done = 0
     while queue:
         r = queue.pop()
         label, phrase = r["label"], r["phrase"]
+        silent = label == "_silence"
         while True:
             print(f"[{done + 1}/{total}]  Say:  {phrase}")
             if input("  press Enter to record > ").strip().lower() == "q":
                 return
             print("  ...speak now")
-            clip = record_clip()
+            clip = record_clip(silent)
             peak = np.abs(clip).max() / 32768
-            if label != "_silence" and peak < 0.05:
+            if not silent and peak < 0.05:
                 print(f"  too quiet (peak {peak:.2f}), try again")
                 continue
             if peak > 0.98:
@@ -174,7 +228,7 @@ def main():
     r.add_argument("--dialect", default="Runyankole",
                    choices=["Runyankole", "Rukiga"])
     r.add_argument("--reps", type=int, default=5)
-    r.add_argument("--device", default="laptop-mic",
+    r.add_argument("--device", default="termux-phone" if IS_TERMUX else "laptop-mic",
                    help="mic or phone used, e.g. 'Tecno Spark 10'")
     r.set_defaults(fn=cmd_record)
 

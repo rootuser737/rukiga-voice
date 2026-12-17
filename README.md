@@ -3,6 +3,10 @@
 Data collection and (later) an Android service for Runyankole/Rukiga voice commands.
 
 ## Collect data
+
+On Android (Termux): install Termux + Termux:API, then run `sh setup_termux.sh`.
+On a laptop: `pip install sounddevice numpy`.
+
 ```
 pip install sounddevice numpy
 # fill in the TODO phrases in commands.csv first
